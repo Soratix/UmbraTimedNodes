@@ -43,6 +43,20 @@ public sealed unsafe class TimedNodesWidget(
     private          string           _menuSignature = string.Empty;
     private          DateTime         _nextRefresh   = DateTime.MinValue;
     private          bool             _firstTick     = true;
+    private          bool             _openSettingsInsteadOfPopup;
+
+    // Umbra n'expose pas l'ouverture des réglages d'un widget aux plugins tiers : méthode interne.
+    private static readonly MethodInfo? OpenSettingsWindowMethod =
+        typeof(ToolbarWidget).GetMethod("OpenSettingsWindow", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+
+    private void OpenSettings()
+    {
+        try {
+            OpenSettingsWindowMethod?.Invoke(this, null);
+        } catch (Exception e) {
+            Logger.Error($"[TimedNodes] Impossible d'ouvrir les réglages : {e.Message}");
+        }
+    }
 
     // ------------------------------------------------------------------ Config
 
@@ -198,7 +212,10 @@ public sealed unsafe class TimedNodesWidget(
     {
         Popup.OnPopupOpen += OnPopupOpened;
         Framework.Service<WindowManager>().OnWindowOpened += OnWindowOpened;
-        Node.OnRightClick += _ => ActivateNode(_statuses.FirstOrDefault().Node);
+        Node.OnRightClick += _ => {
+            if (_statuses.Count == 0) OpenSettings();
+            else ActivateNode(_statuses[0].Node);
+        };
 
         SetText(Strings.T("WidgetName"));
         SetSubText(Strings.T("Loading"));
@@ -216,6 +233,13 @@ public sealed unsafe class TimedNodesWidget(
     protected override void OnDraw()
     {
         CollapseTrackingGroups();
+
+        // Clic sur le widget sans aucun nœud à afficher : on ferme le popup vide et on ouvre les réglages.
+        if (_openSettingsInsteadOfPopup) {
+            _openSettingsInsteadOfPopup = false;
+            if (Popup.IsOpen) Popup.Close();
+            OpenSettings();
+        }
 
         if (DateTime.UtcNow < _nextRefresh) return;
         _nextRefresh = DateTime.UtcNow.AddMilliseconds(500);
@@ -255,7 +279,7 @@ public sealed unsafe class TimedNodesWidget(
                 ? Strings.T("NoTrackedNode")
                 : Strings.T("NoMatch"));
             ProgressBarVisibility = false;
-            SetTooltip(null);
+            SetTooltip(Strings.T("Hint.OpenSettings"));
             return;
         }
 
@@ -288,6 +312,11 @@ public sealed unsafe class TimedNodesWidget(
 
     private void OnPopupOpened()
     {
+        if (_statuses.Count == 0) {
+            _openSettingsInsteadOfPopup = true;
+            return;
+        }
+
         _menuSignature = string.Empty;
         UpdateMenu();
     }

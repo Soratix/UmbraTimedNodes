@@ -80,6 +80,7 @@ internal static class Strings
         ["SubUpcoming"]     = ("{0} · dans {1}", "{0} · in {1}"),
         ["Tooltip"]         = ("{0} (niv. {1}, {2})\n{3} ({4:0.0}, {5:0.0})\nObjets : {6}\nHoraires ET : {7}\n\nClic : liste · Clic droit : {8}",
                                "{0} (Lv. {1}, {2})\n{3} ({4:0.0}, {5:0.0})\nItems: {6}\nET windows: {7}\n\nClick: list · Right-click: {8}"),
+        ["Hint.OpenSettings"] = ("Clic : ouvrir les réglages du widget", "Click: open the widget settings"),
         ["Hint.Map"]        = ("ouvrir la carte", "open the map"),
         ["Hint.Teleport"]   = ("se téléporter au premier nœud", "teleport to the first node"),
         ["AltActive"]       = ("Actif · reste {0}", "Active · {0} left"),
