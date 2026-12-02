@@ -49,11 +49,20 @@ public sealed unsafe class TimedNodesWidget(
     private static readonly MethodInfo? OpenSettingsWindowMethod =
         typeof(ToolbarWidget).GetMethod("OpenSettingsWindow", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
-    private void OpenSettings()
+    /// <param name="selectTrackedTab">En mode « Nœuds suivis », ouvrir directement l'onglet des nœuds à cocher.</param>
+    private void OpenSettings(bool selectTrackedTab = false)
     {
+        _selectTrackedTab = selectTrackedTab && GetConfigValue<string>("TrackMode") == "Tracked";
+
+        if (OpenSettingsWindowMethod == null) {
+            _selectTrackedTab = false;
+            return;
+        }
+
         try {
-            OpenSettingsWindowMethod?.Invoke(this, null);
+            OpenSettingsWindowMethod.Invoke(this, null);
         } catch (Exception e) {
+            _selectTrackedTab = false;
             Logger.Error($"[TimedNodes] Impossible d'ouvrir les réglages : {e.Message}");
         }
     }
@@ -135,32 +144,68 @@ public sealed unsafe class TimedNodesWidget(
     private static readonly PropertyInfo? WindowRootNodeProperty =
         typeof(Window).GetProperty("RootNode", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
+    private static readonly FieldInfo? EditorTabNodesField =
+        typeof(VariablesEditorWindow).GetField("_tabNodes", BindingFlags.Instance | BindingFlags.NonPublic);
+
+    private static readonly MethodInfo? EditorActivateTabMethod =
+        typeof(VariablesEditorWindow).GetMethod("ActivateVariableGroup", BindingFlags.Instance | BindingFlags.NonPublic, [typeof(string)]);
+
     private Window? _pendingEditor;
     private int     _pendingFrames;
+    private bool    _groupsCollapsed;
+    private bool    _selectTrackedTab;   // demandé : ouvrir les réglages sur l'onglet « Nœuds suivis »
 
     private void OnWindowOpened(IWindow window)
     {
         if (window is not VariablesEditorWindow editor) return;
 
         // La fenêtre construit son contenu à sa première image : on la surveille quelques images.
-        _pendingEditor = editor;
-        _pendingFrames = 120;
+        _pendingEditor   = editor;
+        _pendingFrames   = 120;
+        _groupsCollapsed = false;
     }
 
     /// <summary>
     /// Umbra ouvre toujours les groupes repliables des réglages. On replie nos groupes
     /// « Mineur · niv. … » / « Botaniste · niv. … » pour qu'on ne les ouvre qu'au besoin.
     /// </summary>
-    private void CollapseTrackingGroups()
+    private void WatchSettingsWindow()
     {
         if (_pendingEditor == null) return;
 
         if (--_pendingFrames < 0 || _pendingEditor.IsClosed) {
-            _pendingEditor = null;
+            _pendingEditor    = null;
+            _selectTrackedTab = false;
             return;
         }
 
-        if (WindowRootNodeProperty?.GetValue(_pendingEditor) is not Node root) return;
+        if (_selectTrackedTab && TrySelectTrackedTab(_pendingEditor)) _selectTrackedTab = false;
+
+        if (!_groupsCollapsed) _groupsCollapsed = TryCollapseGroups(_pendingEditor);
+
+        if (_groupsCollapsed && !_selectTrackedTab) _pendingEditor = null;
+    }
+
+    /// <summary>Affiche l'onglet « Nœuds suivis » dès que la fenêtre l'a construit.</summary>
+    private static bool TrySelectTrackedTab(Window editor)
+    {
+        if (EditorTabNodesField?.GetValue(editor) is not Dictionary<string, Node> tabs) return false;
+
+        string tab = Strings.T("Cfg.TrackedNodes");
+        if (!tabs.ContainsKey(tab)) return false;
+
+        try {
+            EditorActivateTabMethod?.Invoke(editor, [tab]);
+        } catch (Exception e) {
+            Logger.Error($"[TimedNodes] Impossible d'afficher l'onglet des nœuds suivis : {e.Message}");
+        }
+
+        return true;
+    }
+
+    private bool TryCollapseGroups(Window editor)
+    {
+        if (WindowRootNodeProperty?.GetValue(editor) is not Node root) return false;
 
         var labels = TrackingGroupLabels();
         int count  = 0;
@@ -172,7 +217,7 @@ public sealed unsafe class TimedNodesWidget(
             count++;
         }
 
-        if (count > 0) _pendingEditor = null;
+        return count > 0;
     }
 
     private static IEnumerable<CollapsibleGroupNode> FindGroups(Node node)
@@ -213,7 +258,7 @@ public sealed unsafe class TimedNodesWidget(
         Popup.OnPopupOpen += OnPopupOpened;
         Framework.Service<WindowManager>().OnWindowOpened += OnWindowOpened;
         Node.OnRightClick += _ => {
-            if (_statuses.Count == 0) OpenSettings();
+            if (_statuses.Count == 0) OpenSettings(selectTrackedTab: true);
             else ActivateNode(_statuses[0].Node);
         };
 
@@ -232,13 +277,13 @@ public sealed unsafe class TimedNodesWidget(
 
     protected override void OnDraw()
     {
-        CollapseTrackingGroups();
+        WatchSettingsWindow();
 
         // Clic sur le widget sans aucun nœud à afficher : on ferme le popup vide et on ouvre les réglages.
         if (_openSettingsInsteadOfPopup) {
             _openSettingsInsteadOfPopup = false;
             if (Popup.IsOpen) Popup.Close();
-            OpenSettings();
+            OpenSettings(selectTrackedTab: true);
         }
 
         if (DateTime.UtcNow < _nextRefresh) return;
