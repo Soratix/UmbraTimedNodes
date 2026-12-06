@@ -17,6 +17,7 @@ public sealed record TimedNode(
     int               Level,
     bool              IsEphemeral,
     string            ItemName,
+    string[]          MainItemNames,
     string[]          AllItemNames,
     uint              IconId,
     string            ZoneName,
@@ -26,7 +27,16 @@ public sealed record TimedNode(
     Vector3           WorldPosition,
     List<SpawnWindow> Windows,
     uint              FallbackAetheryteId
-);
+)
+{
+    /// <summary>Tous les objets principaux (hors cristaux) séparés par des virgules.</summary>
+    public string DisplayName => string.Join(", ", MainItemNames);
+
+    /// <summary>Nom concis pour la barre et le menu (jusqu'à 2 objets principaux, puis « +N »).</summary>
+    public string ShortDisplayName => MainItemNames.Length <= 2
+        ? DisplayName
+        : $"{MainItemNames[0]}, {MainItemNames[1]} (+{MainItemNames.Length - 2})";
+}
 
 /// <summary>État calculé d'un nœud à un instant donné.</summary>
 public readonly record struct NodeStatus(TimedNode Node, bool IsActive, double RealSeconds)
@@ -125,7 +135,7 @@ public static class TimedNodeRepository
                 }
             }
 
-            // Nœuds éphémères (à aethérologie).
+            // Nœuds éphémères (pour l'éthérolyse).
             if (windows.Count == 0
                 && transient.EphemeralStartTime != ushort.MaxValue
                 && transient.EphemeralEndTime   != ushort.MaxValue
@@ -163,9 +173,12 @@ public static class TimedNodeRepository
             }
             if (items.Count == 0) continue;
 
-            // On met en avant le premier objet qui n'est pas un cristal (IDs 2 à 19).
-            var main = items.FirstOrDefault(i => i.Id >= 20);
-            if (main.Name == null) main = items[0];
+            // On met en avant tous les objets qui ne sont pas des cristaux (IDs 2 à 19).
+            var nonCrystals = items.Where(i => i.Id >= 20).ToList();
+            var main        = nonCrystals.Count > 0 ? nonCrystals[0] : items[0];
+            string[] mainNames = nonCrystals.Count > 0
+                ? nonCrystals.Select(i => i.Name).Distinct().ToArray()
+                : [items[0].Name];
 
             string zoneName = territory.PlaceName.TryGetValue(out var place) ? place.Name.ExtractText() : "";
             if (string.IsNullOrWhiteSpace(zoneName)) continue; // nœuds inutilisés (territoire factice)
@@ -195,6 +208,7 @@ public static class TimedNodeRepository
                 pointBase.GatheringLevel,
                 ephemeral,
                 main.Name,
+                mainNames,
                 items.Select(i => i.Name).Distinct().ToArray(),
                 main.Icon,
                 zoneName,
