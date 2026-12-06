@@ -37,8 +37,8 @@ internal static class Strings
 
         // Réglages
         ["Cfg.TrackMode"]          = ("Nœuds affichés", "Displayed nodes"),
-        ["Cfg.TrackMode.Desc"]     = ("« Nœuds suivis » : uniquement les nœuds cochés dans l'onglet « Nœuds suivis ». « Tous » : utilise les filtres de métier, niveau et mots-clés.",
-                                      "\"Tracked nodes\": only the nodes ticked in the \"Tracked nodes\" tab. \"All\": uses the job, level and keyword filters."),
+        ["Cfg.TrackMode.Desc"]     = ("« Nœuds suivis » : uniquement les nœuds cochés dans « Nœuds suivis » et « Nœuds éphémères ». « Tous » : utilise les filtres de métier, niveau, type et mots-clés.",
+                                      "\"Tracked nodes\": only the nodes ticked in \"Tracked nodes\" and \"Ephemeral nodes\". \"All\": uses the job, level, type and keyword filters."),
         ["Cfg.TrackMode.Tracked"]  = ("Uniquement les nœuds suivis (cochés)", "Tracked nodes only (ticked)"),
         ["Cfg.TrackMode.All"]      = ("Tous les nœuds (avec filtres)", "All nodes (with filters)"),
         ["Cfg.Job"]                = ("Métier (mode Tous)", "Job (All mode)"),
@@ -46,8 +46,12 @@ internal static class Strings
         ["Cfg.Job.All"]            = ("Mineur et botaniste", "Miner and Botanist"),
         ["Cfg.MinLevel"]           = ("Niveau minimum (mode Tous)", "Minimum level (All mode)"),
         ["Cfg.MaxLevel"]           = ("Niveau maximum (mode Tous)", "Maximum level (All mode)"),
-        ["Cfg.Ephemeral"]          = ("Inclure les nœuds éphémères (mode Tous)", "Include ephemeral nodes (All mode)"),
-        ["Cfg.Ephemeral.Desc"]     = ("Nœuds éphémères utilisés pour l'aethérologie.", "Ephemeral nodes used for aetherial reduction."),
+        ["Cfg.NodeType"]           = ("Type de nœuds (mode Tous)", "Node type (All mode)"),
+        ["Cfg.NodeType.Desc"]      = ("Filtrer entre les nœuds limités/légendaires et les nœuds éphémères (utilisés pour l'éthérolyse).",
+                                      "Filter between unspoiled/legendary nodes and ephemeral nodes (used for aetherial reduction)."),
+        ["Cfg.NodeType.All"]       = ("Tous (limités, légendaires et éphémères)", "All (unspoiled, legendary and ephemeral)"),
+        ["Cfg.NodeType.Timed"]     = ("Uniquement limités et légendaires", "Unspoiled and legendary only"),
+        ["Cfg.NodeType.Ephemeral"] = ("Uniquement éphémères (éthérolyse)", "Ephemeral only (aetherial reduction)"),
         ["Cfg.NameFilter"]         = ("Filtre par mots-clés (mode Tous)", "Keyword filter (All mode)"),
         ["Cfg.NameFilter.Desc"]    = ("Mots-clés séparés par des virgules. Seuls les nœuds dont un objet ou la zone contient un mot-clé sont suivis. Vide = tous.",
                                       "Comma-separated keywords. Only nodes whose item or zone contains a keyword are tracked. Empty = all."),
@@ -61,8 +65,10 @@ internal static class Strings
         ["Cfg.ChatAlert"]          = ("Alerte dans le chat", "Chat alert"),
         ["Cfg.ChatAlert.Desc"]     = ("Affiche un message dans le chat quand un nœud affiché apparaît.", "Prints a chat message when a displayed node spawns."),
         ["Cfg.TrackedNodes"]       = ("Nœuds suivis", "Tracked nodes"),
+        ["Cfg.TrackedEphemeral"]   = ("Nœuds éphémères", "Ephemeral nodes"),
         ["Cfg.Node"]               = ("{0} (niv. {1}{2}) — {3}", "{0} (Lv. {1}{2}) — {3}"),
         ["Cfg.Node.Ephemeral"]     = (", éphémère", ", ephemeral"),
+        ["EphemeralTag"]           = ("éphémère", "ephemeral"),
         ["Cfg.Node.Desc"]          = ("Objets : {0} · Horaires ET : {1}", "Items: {0} · ET windows: {1}"),
 
         // Métiers et niveaux

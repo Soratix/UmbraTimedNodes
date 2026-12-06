@@ -16,7 +16,7 @@ internal sealed class LocalizedToolbarWidgetAttribute() : ToolbarWidgetAttribute
     "TimedNodesTracker",
     Strings.T("WidgetName"),
     Strings.T("WidgetDesc"),
-    ["gathering", "node", "timed", "unspoiled", "legendary", "ephemeral", "récolte", "noeud", "minage", "botanique", "miner", "botanist"]
+    ["gathering", "node", "timed", "unspoiled", "legendary", "ephemeral", "aetherial", "récolte", "noeud", "éthérolyse", "etherolyse", "minage", "botanique", "miner", "botanist"]
 );
 
 [LocalizedToolbarWidget]
@@ -86,8 +86,13 @@ public sealed unsafe class TimedNodesWidget(
             ) { Category = cat },
             new IntegerWidgetConfigVariable("MinLevel", Strings.T("Cfg.MinLevel"), null, 1, 1, 100) { Category = cat },
             new IntegerWidgetConfigVariable("MaxLevel", Strings.T("Cfg.MaxLevel"), null, 100, 1, 100) { Category = cat },
-            new BooleanWidgetConfigVariable(
-                "ShowEphemeral", Strings.T("Cfg.Ephemeral"), Strings.T("Cfg.Ephemeral.Desc"), true
+            new SelectWidgetConfigVariable(
+                "NodeTypeFilter", Strings.T("Cfg.NodeType"), Strings.T("Cfg.NodeType.Desc"), "All",
+                new() {
+                    ["All"]       = Strings.T("Cfg.NodeType.All"),
+                    ["Timed"]     = Strings.T("Cfg.NodeType.Timed"),
+                    ["Ephemeral"] = Strings.T("Cfg.NodeType.Ephemeral"),
+                }
             ) { Category = cat },
             new StringWidgetConfigVariable(
                 "NameFilter", Strings.T("Cfg.NameFilter"), Strings.T("Cfg.NameFilter.Desc"),
@@ -125,17 +130,18 @@ public sealed unsafe class TimedNodesWidget(
             .OrderByDescending(n => LevelBucket(n.Level))
             .ThenBy(n => n.Job)
             .ThenByDescending(n => n.Level)
-            .ThenBy(n => n.ItemName, StringComparer.CurrentCultureIgnoreCase);
+            .ThenBy(n => n.DisplayName, StringComparer.CurrentCultureIgnoreCase);
 
         foreach (var node in ordered) {
-            string group = $"{JobTitle(node.Job)} · {LevelBucketLabel(node.Level)}";
+            string category = node.IsEphemeral ? Strings.T("Cfg.TrackedEphemeral") : Strings.T("Cfg.TrackedNodes");
+            string group    = $"{JobTitle(node.Job)} · {LevelBucketLabel(node.Level)}";
 
             yield return new BooleanWidgetConfigVariable(
                 TrackId(node),
-                Strings.T("Cfg.Node", node.ItemName, node.Level, node.IsEphemeral ? Strings.T("Cfg.Node.Ephemeral") : "", node.ZoneName),
+                Strings.T("Cfg.Node", node.DisplayName, node.Level, "", node.ZoneName),
                 Strings.T("Cfg.Node.Desc", string.Join(", ", node.AllItemNames), FormatWindows(node)),
                 false
-            ) { Category = Strings.T("Cfg.TrackedNodes"), Group = group };
+            ) { Category = category, Group = group };
         }
     }
 
@@ -332,7 +338,7 @@ public sealed unsafe class TimedNodesWidget(
         var node = top.Node;
 
         SetGameIconId(node.IconId);
-        SetText(node.ItemName);
+        SetText(node.ShortDisplayName);
         SetSubText(top.IsActive
             ? Strings.T("SubActive", node.ZoneName, EorzeaClock.FormatRealDuration(top.RealSeconds))
             : Strings.T("SubUpcoming", node.ZoneName, EorzeaClock.FormatRealDuration(top.RealSeconds)));
@@ -345,9 +351,10 @@ public sealed unsafe class TimedNodesWidget(
             SetProgressBarValue((int)top.RealSeconds);
         }
 
+        string jobInfo = JobName(node.Job) + (node.IsEphemeral ? Strings.T("Cfg.Node.Ephemeral") : "");
         SetTooltip(Strings.T(
             "Tooltip",
-            node.ItemName, node.Level, JobName(node.Job),
+            node.DisplayName, node.Level, jobInfo,
             node.ZoneName, node.MapCoords.X, node.MapCoords.Y,
             string.Join(", ", node.AllItemNames),
             FormatWindows(node),
@@ -385,8 +392,11 @@ public sealed unsafe class TimedNodesWidget(
 
             int index = 0;
             foreach (var entry in entries) {
-                var node = entry.Node;
-                var button = new MenuPopup.Button($"{node.ItemName}  ·  {node.ZoneName}") {
+                var node  = entry.Node;
+                var label = node.IsEphemeral
+                    ? $"{node.ShortDisplayName} ({Strings.T("EphemeralTag")})  ·  {node.ZoneName}"
+                    : $"{node.ShortDisplayName}  ·  {node.ZoneName}";
+                var button = new MenuPopup.Button(label) {
                     Id        = $"Node_{node.BaseId}",
                     SortIndex = index++,
                     Icon      = node.IconId,
@@ -421,7 +431,10 @@ public sealed unsafe class TimedNodesWidget(
         if (job == "Botanist" && node.Job != GatherJob.Botanist) return false;
 
         if (node.Level < GetConfigValue<int>("MinLevel") || node.Level > GetConfigValue<int>("MaxLevel")) return false;
-        if (node.IsEphemeral && !GetConfigValue<bool>("ShowEphemeral")) return false;
+
+        string nodeType = GetConfigValue<string>("NodeTypeFilter");
+        if (nodeType == "Timed" && node.IsEphemeral) return false;
+        if (nodeType == "Ephemeral" && !node.IsEphemeral) return false;
 
         string filter = GetConfigValue<string>("NameFilter");
         if (string.IsNullOrWhiteSpace(filter)) return true;
@@ -439,7 +452,7 @@ public sealed unsafe class TimedNodesWidget(
         if (!_firstTick && GetConfigValue<bool>("ChatAlert")) {
             foreach (var node in activeNow.Where(n => !_activeLastTick.Contains(n.BaseId))) {
                 Framework.Service<IChatGui>().Print(
-                    Strings.T("ChatSpawned", node.ItemName, node.ZoneName, node.MapCoords.X, node.MapCoords.Y, node.Level, JobName(node.Job)),
+                    Strings.T("ChatSpawned", node.DisplayName, node.ZoneName, node.MapCoords.X, node.MapCoords.Y, node.Level, JobName(node.Job)),
                     Strings.T("ChatSource")
                 );
             }
@@ -519,7 +532,7 @@ public sealed unsafe class TimedNodesWidget(
         string name = best.Entry.AetheryteData.ValueNullable?.PlaceName.ValueNullable?.Name.ExtractText() ?? Strings.T("TheAetheryte");
 
         if (Telepo.Instance()->Teleport(best.Entry.AetheryteId, (byte)best.Entry.SubIndex)) {
-            Framework.Service<IChatGui>().Print(Strings.T("Teleporting", name, best.Entry.GilCost, node.ItemName), Strings.T("ChatSource"));
+            Framework.Service<IChatGui>().Print(Strings.T("Teleporting", name, best.Entry.GilCost, node.DisplayName), Strings.T("ChatSource"));
         }
     }
 
